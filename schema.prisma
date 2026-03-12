@@ -1,0 +1,626 @@
+// =============================================
+// QuestFit — Prisma Schema
+// Database: Neon (PostgreSQL serverless)
+// =============================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon serverless: use pooled URL for API Routes
+  // directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+// ─────────────────────────────────────────────
+// AUTH & USERS
+// ─────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  username        String    @unique
+  passwordHash    String?
+  name            String
+  googleId        String?   @unique
+  role            String    @default("user") // user | moderator | admin
+  status          String    @default("active") // active | suspended | deletion_requested | deleted
+
+  // Plan
+  plan            String    @default("free") // free | vip | vip_plus | pro
+  planExpiresAt   DateTime?
+  stripeCustomerId String?  @unique
+
+  // Profile cosmetics
+  avatarUrl       String?
+  avatarIsGif     Boolean   @default(false)
+  bannerUrl       String?
+  bannerIsGif     Boolean   @default(false)
+  avatarBorderStyle String  @default("default")
+  nameColor       String    @default("default")
+  customTitle     String?
+  bio             String?   @db.VarChar(160)
+
+  // Preferences
+  locale          String    @default("pt") // pt | en
+  weightUnit      String    @default("kg") // kg | lb
+  theme           String    @default("dark-red")
+  emailVerified   Boolean   @default(false)
+  preferences     Json      @default("{}")
+  privacySettings Json      @default("{}")
+
+  // RPG Stats
+  xp              Int       @default(0)
+  level           Int       @default(1)
+  className       String    @default("Iniciante")
+  specialization  String?   // hercules | hermes | apollo | athena
+  strAttr         Int       @default(1)
+  endAttr         Int       @default(1)
+  vitAttr         Int       @default(1)
+  agiAttr         Int       @default(1)
+  streak          Int       @default(0)
+  lastActivityDate DateTime?
+  anamnesisComplete Boolean @default(false)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  anamnesis           Anamnesis?
+  workoutSessions     WorkoutSession[]
+  workoutPrograms     WorkoutProgram[]
+  cardioSessions      CardioSession[]
+  dietDays            DietDay[]
+  xpTransactions      XPTransaction[]
+  achievements        UserAchievement[]
+  notifications       Notification[]
+  feedActivities      FeedActivity[]
+  feedReactions       FeedReaction[]
+  sentFriendships     Friendship[]       @relation("FriendshipFrom")
+  receivedFriendships Friendship[]       @relation("FriendshipTo")
+  personalRecords     PersonalRecord[]
+  refreshTokens       RefreshToken[]
+  subscription        Subscription?
+  partyMemberships    PartyMember[]
+  ledParties          PartySession[]     @relation("PartyLeader")
+  recipes             Recipe[]
+  customFoods         Food[]
+  suspensions         UserSuspension[]
+  reportsSubmitted    ModerationReport[] @relation("Reporter")
+
+  @@index([email])
+  @@index([username])
+  @@index([plan, planExpiresAt])
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model EmailVerification {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model PasswordReset {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  usedAt     DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+}
+
+// ─────────────────────────────────────────────
+// ANAMNESIS
+// ─────────────────────────────────────────────
+
+model Anamnesis {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  biologicalSex       String   // male | female
+  birthDate           DateTime
+  heightCm            Float
+  weightKg            Float
+  bodyFatPercent      Float?
+  waistCm             Float?
+  hipCm               Float?
+  armCm               Float?
+  goal                String   // fat_loss | muscle_gain | maintenance | cardio | health
+  activityLevel       String   // sedentary | lightly_active | moderately_active | very_active | athlete
+  dietaryPreferences  String[]
+  medicalConditions   String[] // stored encrypted in production via pgcrypto
+  // Calculated fields
+  bmr                 Float
+  tdee                Float
+  targetCalories      Float
+  targetProteinG      Float
+  targetCarbG         Float
+  targetFatG          Float
+  bmi                 Float
+  bmiCategory         String   // underweight | normal | overweight | obese
+  microGoals          Json     @default("{}")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// WORKOUT
+// ─────────────────────────────────────────────
+
+model WorkoutProgram {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isPublic    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days        WorkoutDay[]
+  sessions    WorkoutSession[]
+
+  @@index([userId])
+}
+
+model WorkoutDay {
+  id          String             @id @default(cuid())
+  programId   String
+  name        String
+  dayOfWeek   Int?               // 1=Mon ... 7=Sun
+  order       Int
+  program     WorkoutProgram     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  exercises   PlannedExercise[]
+}
+
+model PlannedExercise {
+  id               String     @id @default(cuid())
+  dayId            String
+  exerciseId       String
+  order            Int
+  plannedSets      Int
+  plannedReps      String     // "8-12" or "8"
+  plannedWeightKg  Float?
+  restSeconds      Int        @default(90)
+  day              WorkoutDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exercise         Exercise   @relation(fields: [exerciseId], references: [id])
+}
+
+model Exercise {
+  id                    String            @id @default(cuid())
+  name                  String
+  nameEn                String?
+  muscleGroupPrimary    String
+  muscleGroupSecondary  String[]
+  equipment             String            // barbell | dumbbell | machine | cable | bodyweight | other
+  type                  String            // strength | calisthenics | hiit | cardio
+  instructions          String?
+  videoUrl              String?
+  isPublic              Boolean           @default(true)
+  isDeleted             Boolean           @default(false)
+  createdBy             String?
+  plannedIn             PlannedExercise[]
+  exerciseLogs          ExerciseLog[]
+  personalRecords       PersonalRecord[]
+
+  @@index([muscleGroupPrimary])
+  @@index([equipment])
+  @@index([isPublic, isDeleted])
+}
+
+model WorkoutSession {
+  id              String        @id @default(cuid())
+  userId          String
+  programId       String?
+  dayId           String?
+  partySessionId  String?
+  name            String?
+  type            String        @default("strength")
+  status          String        @default("active") // active | completed | abandoned
+  totalVolumeKg   Float         @default(0)
+  totalXpGained   Int           @default(0)
+  durationMinutes Int           @default(0)
+  prsBreaked      Int           @default(0)
+  startedAt       DateTime      @default(now())
+  endedAt         DateTime?
+  lastHeartbeat   DateTime?
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program         WorkoutProgram? @relation(fields: [programId], references: [id])
+  partySession    PartySession? @relation(fields: [partySessionId], references: [id])
+  exerciseLogs    ExerciseLog[]
+  partyMember     PartyMember?
+
+  @@index([userId, status])
+  @@index([startedAt])
+}
+
+model ExerciseLog {
+  id          String       @id @default(cuid())
+  sessionId   String
+  exerciseId  String
+  order       Int
+  session     WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise    Exercise     @relation(fields: [exerciseId], references: [id])
+  sets        SetLog[]
+
+  @@index([sessionId])
+}
+
+model SetLog {
+  id            String      @id @default(cuid())
+  exerciseLogId String
+  setNumber     Int
+  weightKg      Float?
+  reps          Int?
+  durationSec   Int?
+  rpe           Float?
+  isPR          Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  exerciseLog   ExerciseLog @relation(fields: [exerciseLogId], references: [id], onDelete: Cascade)
+
+  @@index([exerciseLogId])
+}
+
+model PersonalRecord {
+  id         String   @id @default(cuid())
+  userId     String
+  exerciseId String
+  weightKg   Float
+  reps       Int
+  volume     Float    // weightKg * reps (or just reps for calisthenics)
+  achievedAt DateTime @default(now())
+  sessionId  String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@unique([userId, exerciseId])
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────
+// PARTY
+// ─────────────────────────────────────────────
+
+model PartySession {
+  id          String        @id @default(cuid())
+  leaderId    String
+  code        String        @unique @db.VarChar(6)
+  name        String
+  status      String        @default("waiting") // waiting | active | completed
+  maxMembers  Int           @default(8)
+  xpBonus     Boolean       @default(false)
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime      @default(now())
+  leader      User          @relation("PartyLeader", fields: [leaderId], references: [id])
+  members     PartyMember[]
+  messages    PartyMessage[]
+  sessions    WorkoutSession[]
+
+  @@index([code])
+  @@index([status])
+}
+
+model PartyMember {
+  id               String         @id @default(cuid())
+  partyId          String
+  userId           String
+  workoutSessionId String?        @unique
+  xpGained         Int            @default(0)
+  completed        Boolean        @default(false)
+  joinedAt         DateTime       @default(now())
+  party            PartySession   @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  user             User           @relation(fields: [userId], references: [id])
+  workoutSession   WorkoutSession? @relation(fields: [workoutSessionId], references: [id])
+
+  @@unique([partyId, userId])
+}
+
+model PartyMessage {
+  id        String       @id @default(cuid())
+  partyId   String
+  userId    String
+  body      String
+  createdAt DateTime     @default(now())
+  party     PartySession @relation(fields: [partyId], references: [id], onDelete: Cascade)
+
+  @@index([partyId])
+}
+
+// ─────────────────────────────────────────────
+// DIET
+// ─────────────────────────────────────────────
+
+model DietDay {
+  id             String   @id @default(cuid())
+  userId         String
+  date           DateTime @db.Date
+  totalCalories  Float    @default(0)
+  totalProtein   Float    @default(0)
+  totalCarbs     Float    @default(0)
+  totalFat       Float    @default(0)
+  totalWaterMl   Float    @default(0)
+  goalMet        Boolean  @default(false)
+  macrosGoalMet  Boolean  @default(false)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meals          Meal[]
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model Meal {
+  id        String     @id @default(cuid())
+  dietDayId String
+  type      String     // breakfast | morning_snack | lunch | afternoon_snack | dinner | supper | pre_workout | post_workout
+  name      String?
+  createdAt DateTime   @default(now())
+  dietDay   DietDay    @relation(fields: [dietDayId], references: [id], onDelete: Cascade)
+  items     MealItem[]
+
+  @@index([dietDayId])
+}
+
+model MealItem {
+  id         String   @id @default(cuid())
+  mealId     String
+  foodId     String
+  quantityG  Float
+  calories   Float
+  proteinG   Float
+  carbsG     Float
+  fatG       Float
+  micros     Json     @default("{}")
+  meal       Meal     @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food       Food     @relation(fields: [foodId], references: [id])
+
+  @@index([mealId])
+}
+
+model Food {
+  id         String     @id @default(cuid())
+  name       String
+  nameEn     String?
+  brand      String?
+  source     String     // taco | openfoodfacts | custom
+  externalId String?
+  calories   Float
+  proteinG   Float
+  carbsG     Float
+  fatG       Float
+  fiberG     Float?
+  sugarG     Float?
+  sodiumMg   Float?
+  micros     Json       @default("{}")
+  isVerified Boolean    @default(false)
+  createdBy  String?
+  createdAt  DateTime   @default(now())
+  mealItems  MealItem[]
+  recipeItems RecipeItem[]
+  creator    User?      @relation(fields: [createdBy], references: [id])
+
+  @@index([name])
+  @@index([source])
+}
+
+model Recipe {
+  id          String       @id @default(cuid())
+  userId      String
+  name        String
+  nameEn      String?
+  description String?
+  servings    Int
+  imageUrl    String?
+  isPublic    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ingredients RecipeItem[]
+
+  @@index([userId])
+}
+
+model RecipeItem {
+  id        String @id @default(cuid())
+  recipeId  String
+  foodId    String
+  quantityG Float
+  recipe    Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  food      Food   @relation(fields: [foodId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// CARDIO
+// ─────────────────────────────────────────────
+
+model CardioSession {
+  id              String    @id @default(cuid())
+  userId          String
+  type            String    // running | cycling | swimming | walking | elliptical | rowing | jump_rope | other
+  subtype         String?   // indoor | outdoor
+  durationMinutes Int
+  distanceKm      Float?
+  caloriesBurned  Float
+  avgHeartRate    Int?
+  avgPaceMinPerKm Float?
+  notes           String?
+  xpGained        Int       @default(0)
+  startedAt       DateTime  @default(now())
+  endedAt         DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([startedAt])
+}
+
+// ─────────────────────────────────────────────
+// XP & GAMIFICATION
+// ─────────────────────────────────────────────
+
+model XPTransaction {
+  id          String   @id @default(cuid())
+  userId      String
+  amount      Int
+  source      String   // WORKOUT | CARDIO | DIET | STREAK | ACHIEVEMENT | LOGIN | GOAL | PARTY_BONUS | ANAMNESIS
+  refId       String?
+  multiplier  Float    @default(1.0)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([source])
+  @@index([createdAt])
+}
+
+model Achievement {
+  id            String            @id @default(cuid())
+  key           String            @unique
+  name          String
+  nameEn        String?
+  description   String
+  descriptionEn String?
+  iconEmoji     String?
+  xpReward      Int               @default(0)
+  category      String            // workout | diet | cardio | streak | social | rpg
+  users         UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+}
+
+// ─────────────────────────────────────────────
+// SOCIAL
+// ─────────────────────────────────────────────
+
+model Friendship {
+  id        String   @id @default(cuid())
+  fromId    String
+  toId      String
+  status    String   // pending | accepted | blocked
+  createdAt DateTime @default(now())
+  from      User     @relation("FriendshipFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to        User     @relation("FriendshipTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+  @@index([fromId, status])
+  @@index([toId, status])
+}
+
+model FeedActivity {
+  id        String         @id @default(cuid())
+  userId    String
+  type      String         // workout_complete | pr_broken | level_up | achievement | cardio | diet_goal
+  data      Json
+  isPublic  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions FeedReaction[]
+
+  @@index([userId, createdAt])
+}
+
+model FeedReaction {
+  id         String       @id @default(cuid())
+  activityId String
+  userId     String
+  emoji      String       // 💪 | 🔥 | 👏 | 🎯
+  activity   FeedActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([activityId, userId])
+}
+
+// ─────────────────────────────────────────────
+// SUBSCRIPTIONS
+// ─────────────────────────────────────────────
+
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  stripeSubscriptionId String    @unique
+  stripePriceId        String
+  plan                 String    // vip | vip_plus | pro
+  status               String    // active | canceled | past_due | trialing
+  currentPeriodEnd     DateTime
+  cancelAtPeriodEnd    Boolean   @default(false)
+  trialEnd             DateTime?
+  stripeEventId        String?   // idempotency key
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// NOTIFICATIONS
+// ─────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // level_up | achievement | pr | party_invite | friend_request | streak_risk | payment
+  title     String
+  titleEn   String?
+  body      String
+  bodyEn    String?
+  read      Boolean  @default(false)
+  data      Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+// ─────────────────────────────────────────────
+// MODERATION
+// ─────────────────────────────────────────────
+
+model ModerationReport {
+  id          String    @id @default(cuid())
+  reporterId  String
+  contentType String    // profile | food | exercise | recipe | party_message
+  contentId   String
+  category    String    // inappropriate | spam | wrong_info | doxing | other
+  description String?
+  status      String    @default("PENDING") // PENDING | REVIEWING | RESOLVED | DISMISSED
+  priority    String    // P1 | P2 | P3 | P4
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  resolvedBy  String?
+  action      String?
+  reporter    User      @relation("Reporter", fields: [reporterId], references: [id])
+
+  @@index([status, priority])
+}
+
+model UserSuspension {
+  id        String    @id @default(cuid())
+  userId    String
+  reason    String
+  startAt   DateTime
+  endAt     DateTime?
+  createdBy String
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

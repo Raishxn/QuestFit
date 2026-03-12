@@ -1,0 +1,250 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─────────────────────────────────────────────────
+   QuestFit Theme System — 6 Themes via CSS Custom Properties
+   ───────────────────────────────────────────────── */
+
+/* ═══ GLOBAL TOKENS (all themes) ═══ */
+:root {
+  /* RPG Attribute Colors */
+  --attr-str: #DC2626;
+  --attr-end: #2563EB;
+  --attr-vit: #16A34A;
+  --attr-agi: #EAB308;
+
+  /* Status Colors */
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+  --info: #2563EB;
+
+  /* Typography Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-hero: 3.5rem;
+
+  /* Border Radius */
+  --radius: 0.75rem;
+}
+
+/* ═══ DARK RED (Default) ═══ */
+[data-theme="dark-red"] {
+  --bg-base: #0E0A0A;
+  --bg-surface: #1A1010;
+  --bg-elevated: #261818;
+  --text-primary: #F5F0EE;
+  --text-secondary: #B8A9A5;
+  --text-muted: #7A6460;
+  --accent-primary: #DC2626;
+  --accent-secondary: #EF4444;
+  --accent-muted: #3D1212;
+  --accent-glow: rgba(220, 38, 38, 0.35);
+  --border-subtle: rgba(245, 240, 238, 0.08);
+  --border-strong: rgba(245, 240, 238, 0.16);
+}
+
+/* ═══ DARK ORANGE ═══ */
+[data-theme="dark-orange"] {
+  --bg-base: #0E0C09;
+  --bg-surface: #1A1408;
+  --bg-elevated: #26200E;
+  --text-primary: #F5F2EE;
+  --text-secondary: #B8AFA5;
+  --text-muted: #7A7060;
+  --accent-primary: #EA580C;
+  --accent-secondary: #F97316;
+  --accent-muted: #3D1E06;
+  --accent-glow: rgba(234, 88, 12, 0.35);
+  --border-subtle: rgba(245, 242, 238, 0.08);
+  --border-strong: rgba(245, 242, 238, 0.16);
+}
+
+/* ═══ DARK GOLD ═══ */
+[data-theme="dark-gold"] {
+  --bg-base: #0E0C07;
+  --bg-surface: #1A1606;
+  --bg-elevated: #26220C;
+  --text-primary: #F5F3EE;
+  --text-secondary: #B8B2A5;
+  --text-muted: #7A7360;
+  --accent-primary: #CA8A04;
+  --accent-secondary: #EAB308;
+  --accent-muted: #3D2C04;
+  --accent-glow: rgba(202, 138, 4, 0.35);
+  --border-subtle: rgba(245, 243, 238, 0.08);
+  --border-strong: rgba(245, 243, 238, 0.16);
+}
+
+/* ═══ LIGHT RED ═══ */
+[data-theme="light-red"] {
+  --bg-base: #FAFAF9;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F5F0EE;
+  --text-primary: #1A1010;
+  --text-secondary: #5C4A46;
+  --text-muted: #9A8A86;
+  --accent-primary: #DC2626;
+  --accent-secondary: #EF4444;
+  --accent-muted: #FEE2E2;
+  --accent-glow: rgba(220, 38, 38, 0.15);
+  --border-subtle: rgba(26, 16, 16, 0.08);
+  --border-strong: rgba(26, 16, 16, 0.16);
+}
+
+/* ═══ LIGHT ORANGE ═══ */
+[data-theme="light-orange"] {
+  --bg-base: #FAFAF8;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFF7ED;
+  --text-primary: #1A1408;
+  --text-secondary: #5C4F3E;
+  --text-muted: #9A8E80;
+  --accent-primary: #EA580C;
+  --accent-secondary: #F97316;
+  --accent-muted: #FFEDD5;
+  --accent-glow: rgba(234, 88, 12, 0.15);
+  --border-subtle: rgba(26, 20, 8, 0.08);
+  --border-strong: rgba(26, 20, 8, 0.16);
+}
+
+/* ═══ LIGHT GOLD ═══ */
+[data-theme="light-gold"] {
+  --bg-base: #FAFAF7;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FEFCE8;
+  --text-primary: #1A1606;
+  --text-secondary: #5C5338;
+  --text-muted: #9A9176;
+  --accent-primary: #CA8A04;
+  --accent-secondary: #EAB308;
+  --accent-muted: #FEF9C3;
+  --accent-glow: rgba(202, 138, 4, 0.15);
+  --border-subtle: rgba(26, 22, 6, 0.08);
+  --border-strong: rgba(26, 22, 6, 0.16);
+}
+
+/* ═══ BASE STYLES ═══ */
+@layer base {
+  * {
+    @apply border-border-subtle;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-base text-text-primary font-sans;
+    min-height: 100dvh;
+  }
+
+  /* Selection */
+  ::selection {
+    background-color: var(--accent-muted);
+    color: var(--accent-primary);
+  }
+
+  /* Scrollbar (webkit) */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--bg-base);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+  }
+}
+
+/* ═══ COMPONENT UTILITIES ═══ */
+@layer components {
+  /* Glassmorphism card */
+  .glass-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    backdrop-filter: blur(12px);
+    border-radius: var(--radius);
+  }
+
+  /* Accent gradient background */
+  .accent-gradient {
+    background: linear-gradient(
+      135deg,
+      var(--accent-primary),
+      var(--accent-secondary)
+    );
+  }
+
+  /* Glow border effect */
+  .glow-border {
+    box-shadow: 0 0 0 1px var(--border-subtle),
+      0 0 12px var(--accent-glow);
+  }
+
+  /* RPG XP progress bar */
+  .xp-bar {
+    background: var(--bg-elevated);
+    border-radius: 9999px;
+    overflow: hidden;
+  }
+
+  .xp-bar-fill {
+    background: linear-gradient(
+      90deg,
+      var(--accent-primary),
+      var(--accent-secondary)
+    );
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.6s ease-out;
+  }
+
+  /* Attribute stat bar */
+  .stat-bar {
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--bg-elevated);
+    overflow: hidden;
+  }
+
+  .stat-bar-fill {
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.8s ease-out;
+  }
+}
+
+/* ═══ UTILITY CLASSES ═══ */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Hide scrollbar but keep scroll functionality */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
